@@ -3,6 +3,7 @@ const REFRESH_SECRET = "simon-news-2026-utah";
 
 
 const RSS_FEEDS = [
+  // Fuentes en inglés
   {
     name: "Restaurant Business",
     url: "https://restaurantbusinessonline.com/rss.xml",
@@ -21,6 +22,27 @@ const RSS_FEEDS = [
   {
     name: "Baking Business",
     url: "https://www.bakingbusiness.com/rss",
+    category: "Panadería"
+  },
+  // Fuentes en español
+  {
+    name: "Bienmesabe - El Estímulo",
+    url: "https://elestimulo.com/bienmesabe/feed/",
+    category: "Gastronomía venezolana"
+  },
+  {
+    name: "Gastronomía & Cía",
+    url: "https://www.gastronomiaycia.republica.com/feed/",
+    category: "Gastronomía"
+  },
+  {
+    name: "Directo al Paladar",
+    url: "https://www.directoalpaladar.com/index.xml",
+    category: "Cocina"
+  },
+  {
+    name: "Planeta Bake",
+    url: "https://www.planetabake.es/feed/",
     category: "Panadería"
   }
 ];
@@ -43,6 +65,7 @@ const DEFAULT_NEWS = {
 
 
 const KEYWORDS = [
+  // Inglés
   "food",
   "restaurant",
   "restaurants",
@@ -65,6 +88,7 @@ const KEYWORDS = [
   "grocery",
   "consumer",
   "culinary",
+  // Español existente
   "panadería",
   "panaderia",
   "pastelería",
@@ -75,7 +99,38 @@ const KEYWORDS = [
   "gastronomia",
   "alimentos",
   "comida",
-  "insumos"
+  "insumos",
+  // Español nuevo
+  "receta",
+  "recetas",
+  "cocina",
+  "sabor",
+  "sabores",
+  "ingrediente",
+  "panadero",
+  "pastelero",
+  "hostelería",
+  "hosteleria",
+  "tendencia",
+  "tendencias",
+  "mercado",
+  "nutrición",
+  "nutricion",
+  "alimentación",
+  "alimentacion",
+  "venezolana",
+  "venezolano",
+  "criollo",
+  "criolla",
+  "arepa",
+  "arepas",
+  "cacao",
+  "repostería",
+  "reposteria",
+  "bebida",
+  "bebidas",
+  "producto",
+  "productos"
 ];
 
 
@@ -139,20 +194,20 @@ function extractTag(block, tagName) {
 
 
 function extractLink(block) {
-  // Intenta primero Atom: //example.com" rel="alternate" type="text/html" />
+  // Atom: //..." rel="alternate" />
   const atomMatch = block.match(/[^>]+href="([^"]+)"[^>]*\/?>/i);
-  if (atomMatch && atomMatch[1].startsWith('http')) {
+  if (atomMatch && atomMatch[1].startsWith("http")) {
     return atomMatch[1].trim();
   }
 
-  // Intenta RSS: >http://example.com</link>
+  // RSS: >http://...</link>
   const rssMatch = block.match(/>(https?:\/\/[^<]+)<\/link>/i);
   if (rssMatch) {
     return rssMatch[1].trim();
   }
 
-  // Fallback: cualquier URL absoluta que empiece con http
-  const fallback = block.match(/(https?:\/\/[^\s"'>]+)/i);
+  // Fallback: primera URL absoluta en el bloque
+  const fallback = block.match(/(https?:\/\/[^\s"'<>]+)/i);
   if (fallback) {
     return fallback[1].trim();
   }
@@ -242,16 +297,39 @@ function createSummary(text = "") {
 function guessKicker(sourceCategory, title, description) {
   const combined = `${title} ${description}`.toLowerCase();
 
-  if (combined.includes("bakery") || combined.includes("baking") || combined.includes("bread") || combined.includes("pan")) {
+  if (
+    combined.includes("bakery") || combined.includes("baking") ||
+    combined.includes("bread") || combined.includes("pan") ||
+    combined.includes("panadería") || combined.includes("repostería") ||
+    combined.includes("pastelería") || combined.includes("arepa")
+  ) {
     return "Panadería";
   }
 
-  if (combined.includes("ingredient") || combined.includes("ingredients") || combined.includes("supply") || combined.includes("commodity")) {
+  if (
+    combined.includes("ingredient") || combined.includes("ingredients") ||
+    combined.includes("supply") || combined.includes("commodity") ||
+    combined.includes("ingrediente") || combined.includes("insumo") ||
+    combined.includes("cacao") || combined.includes("producto")
+  ) {
     return "Ingredientes";
   }
 
-  if (combined.includes("restaurant") || combined.includes("menu") || combined.includes("dining") || combined.includes("qsr")) {
+  if (
+    combined.includes("restaurant") || combined.includes("menu") ||
+    combined.includes("dining") || combined.includes("qsr") ||
+    combined.includes("restaurante") || combined.includes("menú") ||
+    combined.includes("cocina") || combined.includes("chef")
+  ) {
     return "Restaurantes";
+  }
+
+  if (
+    combined.includes("venezolana") || combined.includes("venezolano") ||
+    combined.includes("criollo") || combined.includes("criolla") ||
+    combined.includes("venezuela")
+  ) {
+    return "Gastronomía venezolana";
   }
 
   return sourceCategory || "Actualidad gastronómica";
@@ -261,16 +339,37 @@ function guessKicker(sourceCategory, title, description) {
 function buildWhyItMatters(item) {
   const text = `${item.title} ${item.description}`.toLowerCase();
 
-  if (text.includes("price") || text.includes("cost") || text.includes("commodity") || text.includes("supply")) {
+  if (
+    text.includes("price") || text.includes("cost") ||
+    text.includes("commodity") || text.includes("supply") ||
+    text.includes("precio") || text.includes("costo") ||
+    text.includes("mercado") || text.includes("insumo")
+  ) {
     return "Puede impactar costos, abastecimiento y toma de decisiones en negocios gastronómicos.";
   }
 
-  if (text.includes("consumer") || text.includes("trend") || text.includes("demand")) {
+  if (
+    text.includes("consumer") || text.includes("trend") ||
+    text.includes("demand") || text.includes("tendencia") ||
+    text.includes("consumidor") || text.includes("demanda")
+  ) {
     return "Ayuda a entender cambios en preferencias del consumidor y oportunidades de adaptación.";
   }
 
-  if (text.includes("restaurant") || text.includes("menu") || text.includes("operator")) {
+  if (
+    text.includes("restaurant") || text.includes("menu") ||
+    text.includes("operator") || text.includes("restaurante") ||
+    text.includes("menú") || text.includes("cocina")
+  ) {
     return "Aporta contexto útil para operadores, propuestas de menú y experiencia del cliente.";
+  }
+
+  if (
+    text.includes("venezolana") || text.includes("venezolano") ||
+    text.includes("criollo") || text.includes("criolla") ||
+    text.includes("arepa") || text.includes("cacao")
+  ) {
+    return "Relevante para conocer y difundir la gastronomía venezolana y su impacto cultural.";
   }
 
   return "Aporta contexto útil para seguir tendencias relevantes en gastronomía, alimentos y hospitalidad.";
@@ -345,53 +444,4 @@ async function buildNewsPayload() {
 
 async function refreshNews(env) {
   const payload = await buildNewsPayload();
-  await saveNews(env, payload);
-  return payload;
-}
-
-
-export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/api/news") {
-      const news = await getStoredNews(env);
-      return jsonResponse(news);
-    }
-
-    if (url.pathname === "/api/refresh-news") {
-      const secret = url.searchParams.get("secret");
-
-      if (secret !== REFRESH_SECRET) {
-        return jsonResponse(
-          { ok: false, error: "Unauthorized" },
-          { status: 401 }
-        );
-      }
-
-      const updated = await refreshNews(env);
-
-      return jsonResponse({
-        ok: true,
-        message: "Noticias actualizadas correctamente",
-        data: updated
-      });
-    }
-
-    if (url.pathname === "/api/seed-news") {
-      await saveNews(env, DEFAULT_NEWS);
-
-      return jsonResponse({
-        ok: true,
-        message: "Noticias iniciales guardadas en KV",
-        data: DEFAULT_NEWS
-      });
-    }
-
-    return env.ASSETS.fetch(request);
-  },
-
-  async scheduled(event, env, ctx) {
-    ctx.waitUntil(refreshNews(env));
-  }
-};
+  await saveNews
