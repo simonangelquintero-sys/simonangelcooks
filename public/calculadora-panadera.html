@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora Panadera de Altura y Clima</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tipografías Google Fonts: Fraunces (editorial cálido) e Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            crema: {
+              50: '#FDFBF7',
+              100: '#F7F2E9',
+              200: '#EDE3D2',
+              300: '#DFCDAE',
+            },
+            terracota: {
+              500: '#C45D3E',
+              600: '#A9492C',
+              700: '#8A3820',
+            },
+            carbon: {
+              800: '#2A2623',
+              900: '#1C1917',
+            },
+            trigo: {
+              600: '#8C6239',
+              100: '#F5EAD6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilos de impresión limpios para la ficha técnica */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #1C1917 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-full {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-shadow: none !important;
+        border: 1px solid #d6d3d1 !important;
+      }
+    }
+    /* Transiciones suaves */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-crema-50 text-carbon-800 font-sans antialiased selection:bg-terracota-500 selection:text-white">
+
+  <!-- Notificación flotante (reemplazo elegante de alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 no-print">
+    <div id="toast-content" class="bg-carbon-900 text-crema-50 px-5 py-3.5 rounded-2xl shadow-xl border border-crema-300/20 flex items-center gap-3 text-sm font-medium">
+      <span id="toast-icon">✓</span>
+      <span id="toast-message">Acción completada</span>
+    </div>
+  </div>
+
+  <!-- Contenedor principal -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+    <!-- Cabecera editorial -->
+    <header class="border-b border-crema-300 pb-6 mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crema-200 text-trigo-600 text-xs font-semibold uppercase tracking-wider mb-3">
+          <span>🌾 Laboratorio de Masa y Clima</span>
+        </div>
+        <h1 class="font-serif text-3xl sm:text-4xl font-bold text-carbon-900 tracking-tight">
+          Calculadora Panadera de Altura y Clima
+        </h1>
+        <p class="mt-2 text-stone-600 max-w-2xl text-sm sm:text-base leading-relaxed">
+          Calibra automáticamente los porcentajes panaderos, hidratación, levadura y horneado de cualquier receta según la altitud, humedad y temperatura de tu ciudad.
+        </p>
+      </div>
+      <div class="no-print flex flex-wrap gap-2">
+        <button type="button" id="btn-cargar-ejemplo" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-crema-200 hover:bg-crema-300 text-carbon-900 font-semibold text-sm transition cursor-pointer shadow-sm">
+          <span>🥖</span> Cargar ejemplo: Pan de Jamón
+        </button>
+      </div>
+    </header>
+
+    <!-- Grid Principal: Izquierda (Entradas) / Derecha (Resultados) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+      <!-- COLUMNA IZQUIERDA: Ubicación + Receta Base -->
+      <div class="lg:col-span-5 space-y-6 no-print">
+
+        <!-- PASO 1: Detección de Ubicación y Clima -->
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-crema-200">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-serif text-xl font-bold text-carbon-900 flex items-center gap-2">
+              <span class="w-7 h-7 rounded-full bg-terracota-500 text-white text-xs font-sans font-bold flex items-center justify-center">1</span>
+              Tu Ubicación y Clima
+            </h2>
+            <span class="text-xs text-stone-400 font-medium">Open-Meteo API</span>
+          </div>
+
+          <!-- Buscador de ciudad -->
+          <div class="relative">
+            <label for="input-ciudad" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">
+              Buscar ciudad
+            </label>
+            <div class="flex gap-2">
+              <input
+                type="text"
+                id="input-ciudad"
+                placeholder="Ej: Clearfield, Caracas, Bogotá, Madrid..."
+                class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3.5 py-2.5 text-sm text-carbon-900 placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-terracota-500 focus:border-transparent transition"
+              />
+              <button
+                type="button"
+                id="btn-buscar-ciudad"
+                class="px-4 py-2.5 rounded-xl bg-terracota-500 hover:bg-terracota-600 text-white font-semibold text-sm transition cursor-pointer shrink-0 shadow-sm flex items-center gap-1.5"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <span>Buscar</span>
+              </button>
+            </div>
+
+            <!-- Lista desplegable de resultados de ciudades -->
+            <div id="lista-ciudades" class="hidden mt-2 bg-white border border-crema-300 rounded-2xl shadow-lg overflow-hidden divide-y divide-crema-100 z-20 relative">
+              <!-- Opciones inyectadas por JS -->
+            </div>
+          </div>
+
+          <!-- Tarjeta de condiciones detectadas (con edición manual) -->
+          <div class="mt-5 bg-crema-100/80 rounded-2xl p-4 border border-crema-200">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-trigo-600">Condiciones Activas</p>
+                <p id="ubicacion-nombre" class="font-serif font-bold text-carbon-900 text-base">Nivel del mar (Estándar)</p>
+              </div>
+              <span id="badge-clima" class="px-2.5 py-1 rounded-lg bg-white text-xs font-semibold text-stone-700 border border-crema-200">
+                Referencia Base
+              </span>
+            </div>
+
+            <!-- 3 parámetros editables -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="bg-white rounded-xl p-2.5 border border-crema-200">
+                <label for="env-altitud" class="block text-[11px] font-semibold text-stone-500 uppercase">Altitud (m)</label>
+                <input type="number" id="env-altitud" value="0" step="10" class="w-full mt-0.5 font-bold text-carbon-900 text-base focus:outline-none focus:text-terracota-600" />
+                <span id="env-altitud-pies" class="block text-[10px] text-stone-400">0 pies</span>
+              </div>
+
+              <div class="bg-white rounded-xl p-2.5 border border-crema-200">
+                <label for="env-temp" class="block text-[11px] font-semibold text-stone-500 uppercase">Temp. (°C)</label>
+                <input type="number" id="env-temp" value="22" step="0.5" class="w-full mt-0.5 font-bold text-carbon-900 text-base focus:outline-none focus:text-terracota-600" />
+                <span id="env-temp-f" class="block text-[10px] text-stone-400">71.6 °F</span>
+              </div>
+
+              <div class="bg-white rounded-xl p-2.5 border border-crema-200">
+                <label for="env-humedad" class="block text-[11px] font-semibold text-stone-500 uppercase">Humedad (%)</label>
+                <input type="number" id="env-humedad" value="55" min="0" max="100" step="1" class="w-full mt-0.5 font-bold text-carbon-900 text-base focus:outline-none focus:text-terracota-600" />
+                <span id="env-humedad-desc" class="block text-[10px] text-stone-400">Moderada</span>
+              </div>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-2.5">
+              Puedes editar manualmente la altitud, temperatura o humedad para simular otro entorno.
+            </p>
+          </div>
+        </section>
+
+        <!-- PASO 2: Formulario de Receta Base -->
+        <section class="bg-white rounded-3xl p-6 shadow-sm border border-crema-200">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="font-serif text-xl font-bold text-carbon-900 flex items-center gap-2">
+              <span class="w-7 h-7 rounded-full bg-terracota-500 text-white text-xs font-sans font-bold flex items-center justify-center">2</span>
+              Tu Receta Original (g)
+            </h2>
+            <button type="button" id="btn-limpiar" class="text-xs font-semibold text-stone-400 hover:text-terracota-600 transition cursor-pointer">
+              Limpiar
+            </button>
+          </div>
+
+          <!-- Selectores de tipo de masa y levadura -->
+          <div class="space-y-3 mb-5">
+            <div>
+              <label for="tipo-masa" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">
+                Tipo de Masa
+              </label>
+              <select id="tipo-masa" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2.5 text-sm font-medium text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500">
+                <option value="enriquecida">Masa Enriquecida (Pan de jamón, brioche, pan dulce)</option>
+                <option value="magra">Masa Magra (Pan francés, baguettes, hogazas)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="tipo-levadura" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">
+                Tipo de Levadura
+              </label>
+              <select id="tipo-levadura" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2.5 text-sm font-medium text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500">
+                <option value="seca">Levadura instantánea / seca activa</option>
+                <option value="fresca">Levadura fresca prensada</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Campos de ingredientes en gramos -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="col-span-2 bg-crema-100/70 p-3 rounded-xl border border-crema-200">
+                <div class="flex justify-between items-center mb-1">
+                  <label for="ing-harina" class="text-xs font-bold uppercase tracking-wider text-carbon-900">Harina Total (Base 100%)</label>
+                  <span class="text-xs font-bold text-trigo-600">100%</span>
+                </div>
+                <div class="relative">
+                  <input type="number" id="ing-harina" value="500" min="1" step="1" class="w-full rounded-lg border border-crema-300 bg-white px-3 py-2 text-base font-bold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2.5 text-xs font-semibold text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-liquido" class="block text-xs font-semibold text-stone-600 mb-1">Agua / Leche</label>
+                <div class="relative">
+                  <input type="number" id="ing-liquido" value="220" min="0" step="1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-levadura" class="block text-xs font-semibold text-stone-600 mb-1">Levadura</label>
+                <div class="relative">
+                  <input type="number" id="ing-levadura" value="7" min="0" step="0.1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-azucar" class="block text-xs font-semibold text-stone-600 mb-1">Azúcar / Papelón / Miel</label>
+                <div class="relative">
+                  <input type="number" id="ing-azucar" value="65" min="0" step="1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-grasa" class="block text-xs font-semibold text-stone-600 mb-1">Mantequilla / Grasa</label>
+                <div class="relative">
+                  <input type="number" id="ing-grasa" value="75" min="0" step="1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-sal" class="block text-xs font-semibold text-stone-600 mb-1">Sal</label>
+                <div class="relative">
+                  <input type="number" id="ing-sal" value="9" min="0" step="0.1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+
+              <div>
+                <label for="ing-huevos" class="block text-xs font-semibold text-stone-600 mb-1">Huevos (opcional)</label>
+                <div class="relative">
+                  <input type="number" id="ing-huevos" value="55" min="0" step="1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                  <span class="absolute right-3 top-2 text-xs text-stone-400">g</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sección dinámica: Ingredientes Extras (Líquidos, Secos, Inclusiones) -->
+            <div class="pt-3 border-t border-crema-200">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-wider text-stone-500">Extras / Aromáticos</p>
+                  <p class="text-[11px] text-stone-400">Vainilla, pesto, anís, semillas, pasas...</p>
+                </div>
+                <button type="button" id="btn-agregar-extra" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-crema-200 hover:bg-crema-300 text-carbon-900 text-xs font-semibold transition cursor-pointer">
+                  <span>+</span> Añadir extra
+                </button>
+              </div>
+              <div id="lista-extras-container" class="space-y-2">
+                <!-- Filas dinámicas de ingredientes extra -->
+              </div>
+            </div>
+
+            <!-- Parámetros opcionales de horneado -->
+            <div class="pt-3 border-t border-crema-200">
+              <p class="text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">Horneado Original (Opcional)</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="horno-temp" class="block text-xs text-stone-600 mb-1">Temperatura (°C)</label>
+                  <div class="relative">
+                    <input type="number" id="horno-temp" value="180" min="100" max="300" step="5" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                    <span class="absolute right-3 top-2 text-xs text-stone-400">°C</span>
+                  </div>
+                </div>
+                <div>
+                  <label for="horno-tiempo" class="block text-xs text-stone-600 mb-1">Tiempo (minutos)</label>
+                  <div class="relative">
+                    <input type="number" id="horno-tiempo" value="35" min="5" max="180" step="1" class="w-full rounded-xl border border-crema-300 bg-crema-50 px-3 py-2 text-sm font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+                    <span class="absolute right-3 top-2 text-xs text-stone-400">min</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- COLUMNA DERECHA: Resultados y Ficha Técnica -->
+      <div class="lg:col-span-7 space-y-6 print-only-full">
+
+        <!-- Tarjetas de Parámetros Técnicos Calculados -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Temp Agua -->
+          <div class="bg-white rounded-3xl p-5 shadow-sm border border-crema-200 flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-400">Líquido de Amasado</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="res-temp-agua" class="font-serif text-3xl font-bold text-terracota-600">20 °C</span>
+                <span id="res-temp-agua-f" class="text-xs font-medium text-stone-400">(68 °F)</span>
+              </div>
+            </div>
+            <p id="res-temp-agua-nota" class="mt-3 text-xs text-stone-600 leading-relaxed">
+              Para lograr masa final a 24 °C.
+            </p>
+          </div>
+
+          <!-- Horno Ajustado -->
+          <div class="bg-white rounded-3xl p-5 shadow-sm border border-crema-200 flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-400">Horno Calibrado</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="res-horno-temp" class="font-serif text-3xl font-bold text-carbon-900">180 °C</span>
+                <span id="res-horno-temp-f" class="text-xs font-medium text-stone-400">(356 °F)</span>
+              </div>
+            </div>
+            <p id="res-horno-tiempo" class="mt-3 text-xs text-stone-600 font-medium">
+              Tiempo estimado: 35 min
+            </p>
+          </div>
+
+          <!-- Hidratación Total -->
+          <div class="bg-white rounded-3xl p-5 shadow-sm border border-crema-200 flex flex-col justify-between">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-stone-400">Hidratación Total</span>
+              <div class="mt-2 flex items-baseline gap-2">
+                <span id="res-hidratacion-final" class="font-serif text-3xl font-bold text-trigo-600">44.0%</span>
+                <span id="res-hidratacion-diff" class="text-xs font-semibold text-stone-400">(Base: 44.0%)</span>
+              </div>
+            </div>
+            <p id="res-hidratacion-nota" class="mt-3 text-xs text-stone-600">
+              Incluye líquidos directos.
+            </p>
+          </div>
+        </section>
+
+        <!-- Tabla Comparativa de Fórmula Panadera -->
+        <section class="bg-white rounded-3xl shadow-sm border border-crema-200 overflow-hidden">
+          <div class="p-6 border-b border-crema-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="font-serif text-xl font-bold text-carbon-900">Fórmula Panadera Calibrada</h2>
+              <p id="subtitulo-ficha" class="text-xs text-stone-500 mt-0.5">
+                Adaptada para Nivel del mar (0 m) · 22 °C · 55% HR
+              </p>
+            </div>
+            <div class="flex gap-2 no-print">
+              <button type="button" id="btn-copiar" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-carbon-900 hover:bg-carbon-800 text-white text-xs font-semibold transition cursor-pointer shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                Copiar receta
+              </button>
+              <button type="button" id="btn-imprimir" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-crema-200 hover:bg-crema-300 text-carbon-900 text-xs font-semibold transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                Imprimir
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-crema-100/70 text-[11px] font-bold uppercase tracking-wider text-stone-500 border-b border-crema-200">
+                  <th class="py-3.5 px-5">Ingrediente</th>
+                  <th class="py-3.5 px-4 text-right">Original</th>
+                  <th class="py-3.5 px-4 text-right text-terracota-700">Adaptada</th>
+                  <th class="py-3.5 px-5 text-right">Variación</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-resultados-body" class="divide-y divide-crema-100 text-sm">
+                <!-- Filas generadas dinámicamente -->
+              </tbody>
+              <tfoot>
+                <tr class="bg-crema-50 font-bold text-carbon-900 border-t-2 border-crema-200 text-sm">
+                  <td class="py-3.5 px-5">Peso Total de Masa</td>
+                  <td id="total-original" class="py-3.5 px-4 text-right text-stone-600">931 g</td>
+                  <td id="total-adaptado" class="py-3.5 px-4 text-right text-terracota-700 text-base">931 g</td>
+                  <td id="total-variacion" class="py-3.5 px-5 text-right text-xs text-stone-500">0 g</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- Notas Prácticas del Panadero según Clima y Altura -->
+        <section class="bg-trigo-100/60 rounded-3xl p-6 border border-crema-300">
+          <h3 class="font-serif text-lg font-bold text-carbon-900 flex items-center gap-2 mb-3">
+            <span>📋</span> Bitácora Técnica para tu Entorno
+          </h3>
+          <ul id="lista-recomendaciones" class="space-y-2.5 text-sm text-carbon-800 leading-relaxed">
+            <!-- Recomendaciones dinámicas -->
+          </ul>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Área oculta para copia limpia al portapapeles -->
+  <textarea id="clipboard-buffer" class="sr-only" aria-hidden="true"></textarea>
+
+  <script>
+    /**
+     * ESTADO GLOBAL DE LA APLICACIÓN
+     */
+    const state = {
+      ciudad: 'Nivel del mar (Estándar)',
+      pais: '',
+      altitud: 0,      // metros
+      temperatura: 22, // °C
+      humedad: 55,     // %
+      tipoMasa: 'enriquecida',
+      tipoLevadura: 'seca',
+      ingredientes: {
+        harina: 500,
+        liquido: 220,
+        levadura: 7,
+        azucar: 65,
+        grasa: 75,
+        sal: 9,
+        huevos: 55
+      },
+      extras: [], // { id, nombre, gramos, tipo: 'liquido' | 'seco' | 'inclusion' }
+      horno: {
+        temperatura: 180,
+        tiempo: 35
+      },
+      ultimoResultado: null
+    };
+
+    /**
+     * REFERENCIAS AL DOM
+     */
+    const dom = {
+      inputCiudad: document.getElementById('input-ciudad'),
+      btnBuscarCiudad: document.getElementById('btn-buscar-ciudad'),
+      listaCiudades: document.getElementById('lista-ciudades'),
+      ubicacionNombre: document.getElementById('ubicacion-nombre'),
+      badgeClima: document.getElementById('badge-clima'),
+      envAltitud: document.getElementById('env-altitud'),
+      envAltitudPies: document.getElementById('env-altitud-pies'),
+      envTemp: document.getElementById('env-temp'),
+      envTempF: document.getElementById('env-temp-f'),
+      envHumedad: document.getElementById('env-humedad'),
+      envHumedadDesc: document.getElementById('env-humedad-desc'),
+
+      tipoMasa: document.getElementById('tipo-masa'),
+      tipoLevadura: document.getElementById('tipo-levadura'),
+      ingHarina: document.getElementById('ing-harina'),
+      ingLiquido: document.getElementById('ing-liquido'),
+      ingLevadura: document.getElementById('ing-levadura'),
+      ingAzucar: document.getElementById('ing-azucar'),
+      ingGrasa: document.getElementById('ing-grasa'),
+      ingSal: document.getElementById('ing-sal'),
+      ingHuevos: document.getElementById('ing-huevos'),
+      listaExtrasContainer: document.getElementById('lista-extras-container'),
+      btnAgregarExtra: document.getElementById('btn-agregar-extra'),
+      hornoTemp: document.getElementById('horno-temp'),
+      hornoTiempo: document.getElementById('horno-tiempo'),
+
+      resTempAgua: document.getElementById('res-temp-agua'),
+      resTempAguaF: document.getElementById('res-temp-agua-f'),
+      resTempAguaNota: document.getElementById('res-temp-agua-nota'),
+      resHornoTemp: document.getElementById('res-horno-temp'),
+      resHornoTempF: document.getElementById('res-horno-temp-f'),
+      resHornoTiempo: document.getElementById('res-horno-tiempo'),
+      resHidratacionFinal: document.getElementById('res-hidratacion-final'),
+      resHidratacionDiff: document.getElementById('res-hidratacion-diff'),
+      resHidratacionNota: document.getElementById('res-hidratacion-nota'),
+
+      subtituloFicha: document.getElementById('subtitulo-ficha'),
+      tablaBody: document.getElementById('tabla-resultados-body'),
+      totalOriginal: document.getElementById('total-original'),
+      totalAdaptado: document.getElementById('total-adaptado'),
+      totalVariacion: document.getElementById('total-variacion'),
+      listaRecomendaciones: document.getElementById('lista-recomendaciones'),
+
+      btnCargarEjemplo: document.getElementById('btn-cargar-ejemplo'),
+      btnLimpiar: document.getElementById('btn-limpiar'),
+      btnCopiar: document.getElementById('btn-copiar'),
+      btnImprimir: document.getElementById('btn-imprimir'),
+      clipboardBuffer: document.getElementById('clipboard-buffer'),
+      toast: document.getElementById('toast'),
+      toastMessage: document.getElementById('toast-message'),
+      toastIcon: document.getElementById('toast-icon')
+    };
+
+    /**
+     * UTILIDAD: Notificación Toast sin alert()
+     */
+    let toastTimeout;
+    function mostrarToast(mensaje, icono = '✓') {
+      dom.toastMessage.textContent = mensaje;
+      dom.toastIcon.textContent = icono;
+      dom.toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        dom.toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    /**
+     * API OPEN-METEO: Búsqueda de ciudades (Geocoding)
+     */
+    async function buscarCiudades() {
+      const query = dom.inputCiudad.value.trim();
+      if (query.length < 2) {
+        mostrarToast('Escribe al menos 2 letras de una ciudad', '⚠️');
+        return;
+      }
+
+      dom.btnBuscarCiudad.disabled = true;
+      dom.btnBuscarCiudad.innerHTML = `<span class="animate-pulse">Buscando...</span>`;
+
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=es&format=json`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Error de red en geocoding');
+        const data = await response.json();
+
+        renderizarListaCiudades(data.results || []);
+      } catch (error) {
+        console.error(error);
+        mostrarToast('No se pudo conectar con Open-Meteo. Verifica tu conexión.', '❌');
+      } finally {
+        dom.btnBuscarCiudad.disabled = false;
+        dom.btnBuscarCiudad.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <span>Buscar</span>`;
+      }
+    }
+
+    function renderizarListaCiudades(resultados) {
+      dom.listaCiudades.innerHTML = '';
+
+      if (resultados.length === 0) {
+        dom.listaCiudades.innerHTML = `
+          <div class="p-3.5 text-xs text-stone-500 text-center">
+            No se encontraron ciudades con ese nombre. Intenta con otra grafía.
+          </div>`;
+        dom.listaCiudades.classList.remove('hidden');
+        return;
+      }
+
+      resultados.forEach(item => {
+        const admin = item.admin1 ? `${item.admin1}, ` : '';
+        const pais = item.country || '';
+        const elev = typeof item.elevation === 'number' ? `${Math.round(item.elevation)} m` : '';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left px-4 py-3 hover:bg-crema-100 transition flex items-center justify-between gap-2 cursor-pointer';
+        btn.innerHTML = `
+          <div>
+            <p class="text-sm font-semibold text-carbon-900">${item.name}</p>
+            <p class="text-xs text-stone-500">${admin}${pais}</p>
+          </div>
+          ${elev ? `<span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-crema-200 text-trigo-600">${elev}</span>` : ''}
+        `;
+        btn.addEventListener('click', () => seleccionarCiudad(item));
+        dom.listaCiudades.appendChild(btn);
+      });
+
+      dom.listaCiudades.classList.remove('hidden');
+    }
+
+    /**
+     * API OPEN-METEO: Consulta de clima actual y elevación exacta
+     * Aplica primero la elevación obtenida del geocoding para garantizar funcionamiento offline/sandbox
+     */
+    async function seleccionarCiudad(ciudadObj) {
+      dom.listaCiudades.classList.add('hidden');
+      const nombreCompleto = `${ciudadObj.name}${ciudadObj.country ? ', ' + ciudadObj.country : ''}`;
+      const elevacionBase = typeof ciudadObj.elevation === 'number' ? Math.round(ciudadObj.elevation) : 0;
+
+      // Aplicar inmediatamente la ciudad y su altitud conocida
+      state.ciudad = nombreCompleto;
+      state.altitud = elevacionBase;
+      dom.ubicacionNombre.textContent = nombreCompleto;
+      dom.envAltitud.value = elevacionBase;
+
+      actualizarEtiquetasEntorno();
+      recalcularReceta();
+
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4500);
+
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${ciudadObj.latitude}&longitude=${ciudadObj.longitude}&current=temperature_2m,relative_humidity_2m`;
+        const response = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        const elevacion = typeof data.elevation === 'number'
+          ? Math.round(data.elevation)
+          : elevacionBase;
+
+        const temp = data.current && typeof data.current.temperature_2m === 'number'
+          ? data.current.temperature_2m
+          : state.temperatura;
+
+        const hum = data.current && typeof data.current.relative_humidity_2m === 'number'
+          ? data.current.relative_humidity_2m
+          : state.humedad;
+
+        state.altitud = elevacion;
+        state.temperatura = temp;
+        state.humedad = hum;
+
+        dom.envAltitud.value = elevacion;
+        dom.envTemp.value = temp;
+        dom.envHumedad.value = hum;
+
+        actualizarEtiquetasEntorno();
+        recalcularReceta();
+        mostrarToast(`Clima y altura de ${ciudadObj.name} (${elevacion} m) aplicados`, '🌍');
+      } catch (_error) {
+        // Si el entorno bloquea el endpoint de pronóstico, conservar la altitud exacta de la ciudad
+        mostrarToast(`Altitud de ${ciudadObj.name} (${elevacionBase} m) aplicada. Ajusta temp/humedad si deseas.`, '⛰️');
+      }
+    }
+
+    /**
+     * ACTUALIZAR ETIQUETAS SECUNDARIAS DE ENTORNO (Pies, °F, Clasificación)
+     */
+    function actualizarEtiquetasEntorno() {
+      const alt = parseFloat(dom.envAltitud.value) || 0;
+      const temp = parseFloat(dom.envTemp.value) || 20;
+      const hum = parseFloat(dom.envHumedad.value) || 50;
+
+      state.altitud = alt;
+      state.temperatura = temp;
+      state.humedad = hum;
+
+      const pies = Math.round(alt * 3.28084);
+      const fahrenheit = ((temp * 9 / 5) + 32).toFixed(1);
+
+      dom.envAltitudPies.textContent = `${pies.toLocaleString('es-ES')} pies`;
+      dom.envTempF.textContent = `${fahrenheit} °F`;
+
+      let descHumedad = 'Moderada';
+      if (hum < 20) descHumedad = 'Muy seca';
+      else if (hum < 35) descHumedad = 'Seca';
+      else if (hum > 75) descHumedad = 'Muy húmeda';
+      dom.envHumedadDesc.textContent = descHumedad;
+
+      // Badge resumen
+      if (alt >= 1800) {
+        dom.badgeClima.textContent = 'Alta Montaña';
+        dom.badgeClima.className = 'px-2.5 py-1 rounded-lg bg-terracota-500 text-white text-xs font-semibold';
+      } else if (alt >= 1000) {
+        dom.badgeClima.textContent = 'Altura Moderada';
+        dom.badgeClima.className = 'px-2.5 py-1 rounded-lg bg-trigo-600 text-white text-xs font-semibold';
+      } else {
+        dom.badgeClima.textContent = 'Baja Altitud';
+        dom.badgeClima.className = 'px-2.5 py-1 rounded-lg bg-white text-xs font-semibold text-stone-700 border border-crema-200';
+      }
+    }
+
+    /**
+     * MOTOR DE CÁLCULO PANADERO
+     */
+    function recalcularReceta() {
+      // Leer inputs de receta
+      const harina = Math.max(1, parseFloat(dom.ingHarina.value) || 0);
+      const liquido = Math.max(0, parseFloat(dom.ingLiquido.value) || 0);
+      const levadura = Math.max(0, parseFloat(dom.ingLevadura.value) || 0);
+      const azucar = Math.max(0, parseFloat(dom.ingAzucar.value) || 0);
+      const grasa = Math.max(0, parseFloat(dom.ingGrasa.value) || 0);
+      const sal = Math.max(0, parseFloat(dom.ingSal.value) || 0);
+      const huevos = Math.max(0, parseFloat(dom.ingHuevos.value) || 0);
+
+      // Sumar aporte líquido de extras marcados como 'liquido' (ej. vainilla líquida, pesto fluido)
+      let extrasLiquidosGramos = 0;
+      state.extras.forEach(ext => {
+        if (ext.tipo === 'liquido' && ext.gramos > 0) {
+          extrasLiquidosGramos += ext.gramos;
+        }
+      });
+
+      const hornoTempOrig = parseFloat(dom.hornoTemp.value) || 180;
+      const hornoTiempoOrig = parseFloat(dom.hornoTiempo.value) || 35;
+
+      const tipoMasa = dom.tipoMasa.value;
+      const tipoLevadura = dom.tipoLevadura.value;
+
+      const alt = state.altitud;
+      const temp = state.temperatura;
+      const hum = state.humedad;
+
+      // Porcentajes panaderos originales (respecto a harina = 100%)
+      const pctOrig = {
+        harina: 100,
+        liquido: (liquido / harina) * 100,
+        levadura: (levadura / harina) * 100,
+        azucar: (azucar / harina) * 100,
+        grasa: (grasa / harina) * 100,
+        sal: (sal / harina) * 100,
+        huevos: (huevos / harina) * 100
+      };
+
+      // Factores de ajuste
+      let factorLevadura = 1.0;
+      let deltaHidratacionPct = 0; // En puntos porcentuales panaderos (+2% = +2g cada 100g harina)
+      let factorAzucar = 1.0;
+      let deltaHornoTemp = 0;
+      let factorHornoTiempo = 1.0;
+
+      const recomendaciones = [];
+
+      // 1. AJUSTES POR ALTURA (> 1000 m)
+      if (alt >= 1000) {
+        // Interpolación progresiva de reducción de levadura: 15% a 1000m hasta 25% a 2500m+
+        const progresoAlt = Math.min(1, (alt - 1000) / 1500);
+        const reduccionLev = 0.15 + (progresoAlt * 0.10);
+        factorLevadura = 1 - reduccionLev;
+
+        recomendaciones.push(
+          `<strong>Control de gas en altura (${alt} m):</strong> Se redujo la levadura en un <strong>${Math.round(reduccionLev * 100)}%</strong>. A menor presión atmosférica, las burbujas se expanden más rápido; sin este ajuste la masa puede sobrefermentar y colapsar en el horno.`
+        );
+
+        // Ajuste de horno por altura
+        if (alt > 1800) {
+          deltaHornoTemp = 15;
+          factorHornoTiempo = 0.85; // -15%
+          recomendaciones.push(
+            `<strong>Horneado de alta montaña (+15 °C / -15% tiempo):</strong> El agua hierve antes (~92–94 °C). Subir la temperatura fija la estructura de la miga rápidamente antes de que se seque el pan.`
+          );
+        } else {
+          deltaHornoTemp = 10;
+          factorHornoTiempo = 0.90; // -10%
+          recomendaciones.push(
+            `<strong>Horneado en altura moderada (+10 °C / -10% tiempo):</strong> Vigila el dorado en los últimos 5 minutos; si dora muy rápido por fuera, cubre ligeramente con papel aluminio.`
+          );
+        }
+
+        // Masa enriquecida en altura > 1200 m
+        if (tipoMasa === 'enriquecida' && alt > 1200) {
+          const progresoEnriq = Math.min(1, (alt - 1200) / 1300);
+          const reduccionAzucar = 0.05 + (progresoEnriq * 0.03); // 5% a 8%
+          const extraHidrEnriq = 2 + (progresoEnriq * 1);        // +2 a +3 puntos
+
+          factorAzucar = 1 - reduccionAzucar;
+          deltaHidratacionPct += extraHidrEnriq;
+
+          recomendaciones.push(
+            `<strong>Masa enriquecida en altura:</strong> Se redujo el azúcar en <strong>${(reduccionAzucar * 100).toFixed(1)}%</strong> para evitar que debilite la red de gluten y se añadió <strong>+${extraHidrEnriq.toFixed(1)}%</strong> de líquido para compensar la evaporación acelerada.`
+          );
+        }
+      } else {
+        recomendaciones.push(
+          `<strong>Presión atmosférica estándar (${alt} m):</strong> No se requiere reducción de levadura ni cambios de temperatura de horno por altitud.`
+        );
+      }
+
+      // 2. AJUSTES POR HUMEDAD RELATIVA
+      if (hum < 20) {
+        deltaHidratacionPct += 4.0;
+        recomendaciones.push(
+          `<strong>Ambiente muy seco (${hum}% HR):</strong> Se incrementó la hidratación en <strong>+4.0%</strong> porque la harina absorbe más líquido. Cubre siempre la masa con plástico film o un bowl invertido durante los reposos para evitar que forme costra.`
+        );
+      } else if (hum < 35) {
+        deltaHidratacionPct += 3.0;
+        recomendaciones.push(
+          `<strong>Clima seco (${hum}% HR):</strong> Se aumentó la hidratación en <strong>+3.0%</strong>. Reserva un 10% del líquido al inicio del amasado e incorpóralo poco a poco hasta lograr una masa elástica y suave.`
+        );
+      } else if (hum > 75) {
+        deltaHidratacionPct -= 2.5;
+        recomendaciones.push(
+          `<strong>Clima muy húmedo (${hum}% HR):</strong> Se redujo la hidratación en <strong>-2.5%</strong> ya que la harina contiene mayor humedad ambiental. Evita añadir harina extra en la mesa al formar para no alterar la fórmula.`
+        );
+      }
+
+      // 3. AJUSTE POR TEMPERATURA AMBIENTE (Regla DDT - Temperatura Deseada de Masa)
+      const ddt = tipoMasa === 'enriquecida' ? 24 : 25;
+      // Fórmula: Agua = (DDT * 3) - (TempHarina + TempAmbiente + FactorFriccion)
+      // Asumiendo TempHarina ≈ TempAmbiente y FactorFriccion ≈ 8 °C (amasado estándar)
+      const tempAguaCalc = Math.round((ddt * 3) - (2 * temp) - 8);
+      const tempAguaF = Math.round((tempAguaCalc * 9 / 5) + 32);
+
+      let notaAgua = `Objetivo de masa final: ${ddt} °C.`;
+      if (temp < 18) {
+        notaAgua = `Ambiente frío (${temp} °C): usa líquido tibio (${tempAguaCalc} °C) y fermenta en un lugar resguardado de corrientes.`;
+        recomendaciones.push(
+          `<strong>Fermentación en clima frío (${temp} °C):</strong> La actividad de la levadura será más lenta. Usa el líquido a <strong>${tempAguaCalc} °C</strong> y ten paciencia; los tiempos de levado pueden extenderse un 25–40%.`
+        );
+      } else if (temp > 28) {
+        notaAgua = `Ambiente caluroso (${temp} °C): usa líquido frío (${Math.max(4, tempAguaCalc)} °C) para frenar la fermentación.`;
+        recomendaciones.push(
+          `<strong>Fermentación en clima caluroso (${temp} °C):</strong> Usa líquido bien frío (<strong>${Math.max(4, tempAguaCalc)} °C</strong>) para evitar que la masa fermente demasiado rápido antes de desarrollar sabor o que la mantequilla se derrita durante el amasado.`
+        );
+      }
+
+      // Nota sobre tipo de levadura
+      if (tipoLevadura === 'fresca' && levadura > 0 && pctOrig.levadura < 1.8) {
+        recomendaciones.push(
+          `<strong>Nota sobre levadura fresca:</strong> Recuerda que la levadura fresca prensada suele usarse en una proporción de 2.5x a 3x respecto a la seca instantánea.`
+        );
+      }
+
+      // CÁLCULO DE GRAMOS ADAPTADOS
+      const adaptados = {
+        harina: harina,
+        liquido: Math.max(0, harina * ((pctOrig.liquido + deltaHidratacionPct) / 100)),
+        levadura: levadura * factorLevadura,
+        azucar: azucar * factorAzucar,
+        grasa: grasa,
+        sal: sal,
+        huevos: huevos
+      };
+
+      const pctAdapt = {
+        harina: 100,
+        liquido: (adaptados.liquido / harina) * 100,
+        levadura: (adaptados.levadura / harina) * 100,
+        azucar: (adaptados.azucar / harina) * 100,
+        grasa: (adaptados.grasa / harina) * 100,
+        sal: (adaptados.sal / harina) * 100,
+        huevos: (adaptados.huevos / harina) * 100
+      };
+
+      const hornoTempFinal = Math.round(hornoTempOrig + deltaHornoTemp);
+      const hornoTiempoFinal = Math.max(5, Math.round(hornoTiempoOrig * factorHornoTiempo));
+
+      // Hidratación efectiva incluyendo extras líquidos (como vainilla o pesto fluido)
+      const hidratacionBaseConExtrasPct = ((liquido + extrasLiquidosGramos) / harina) * 100;
+      const hidratacionFinalConExtrasPct = ((adaptados.liquido + extrasLiquidosGramos) / harina) * 100;
+
+      // Guardar en estado para copia
+      state.ultimoResultado = {
+        adaptados,
+        pctOrig,
+        pctAdapt,
+        extras: state.extras.filter(e => e.gramos > 0),
+        tempAguaCalc: Math.max(4, tempAguaCalc),
+        hornoTempFinal,
+        hornoTiempoFinal,
+        recomendaciones
+      };
+
+      // RENDERIZAR TARJETAS SUPERIORES
+      const tempAguaSegura = Math.max(4, tempAguaCalc);
+      dom.resTempAgua.textContent = `${tempAguaSegura} °C`;
+      dom.resTempAguaF.textContent = `(${Math.round((tempAguaSegura * 9 / 5) + 32)} °F)`;
+      dom.resTempAguaNota.textContent = notaAgua;
+
+      dom.resHornoTemp.textContent = `${hornoTempFinal} °C`;
+      dom.resHornoTempF.textContent = `(${Math.round((hornoTempFinal * 9 / 5) + 32)} °F)`;
+      dom.resHornoTiempo.textContent = deltaHornoTemp > 0
+        ? `Tiempo: ~${hornoTiempoFinal} min (orig. ${hornoTiempoOrig} min)`
+        : `Tiempo: ${hornoTiempoFinal} min`;
+
+      dom.resHidratacionFinal.textContent = `${hidratacionFinalConExtrasPct.toFixed(1)}%`;
+      const diffHidrStr = deltaHidratacionPct === 0
+        ? `(Base: ${hidratacionBaseConExtrasPct.toFixed(1)}%)`
+        : `(${deltaHidratacionPct > 0 ? '+' : ''}${deltaHidratacionPct.toFixed(1)}% vs base)`;
+      dom.resHidratacionDiff.textContent = diffHidrStr;
+      dom.resHidratacionNota.textContent = extrasLiquidosGramos > 0
+        ? `Incluye ${extrasLiquidosGramos} g de extras líquidos.`
+        : 'Incluye líquidos directos.';
+
+      dom.subtituloFicha.textContent = `Adaptada para ${state.ciudad} (${alt} m) · ${temp} °C · ${hum}% HR`;
+
+      // RENDERIZAR TABLA COMPARATIVA
+      const filasConfig = [
+        { key: 'harina', nombre: 'Harina Total', decimales: 0, base: true },
+        { key: 'liquido', nombre: 'Agua / Líquido', decimales: 0 },
+        { key: 'levadura', nombre: tipoLevadura === 'fresca' ? 'Levadura Fresca' : 'Levadura Seca/Inst.', decimales: 1 },
+        { key: 'azucar', nombre: 'Azúcar / Endulzante', decimales: 0 },
+        { key: 'grasa', nombre: 'Mantequilla / Grasa', decimales: 0 },
+        { key: 'sal', nombre: 'Sal', decimales: 1 },
+        { key: 'huevos', nombre: 'Huevos', decimales: 0 }
+      ];
+
+      dom.tablaBody.innerHTML = '';
+      let sumaOrig = 0;
+      let sumaAdapt = 0;
+
+      filasConfig.forEach(f => {
+        const valOrig = state.ingredientes[f.key] = parseFloat(dom[`ing${f.key.charAt(0).toUpperCase() + f.key.slice(1)}`].value) || 0;
+        const valAdapt = adaptados[f.key];
+
+        sumaOrig += valOrig;
+        sumaAdapt += valAdapt;
+
+        // Ocultar ingredientes opcionales en 0 (como huevos o azúcar en pan magro)
+        if (valOrig === 0 && !f.base && f.key !== 'liquido' && f.key !== 'levadura' && f.key !== 'sal') {
+          return;
+        }
+
+        const diff = valAdapt - valOrig;
+        const huboCambio = Math.abs(diff) >= 0.05;
+
+        let badgeVariacion = `<span class="text-xs text-stone-400">Sin cambio</span>`;
+        if (huboCambio) {
+          const signo = diff > 0 ? '+' : '';
+          const colorClass = diff > 0
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-terracota-500/10 text-terracota-700 border-terracota-500/20';
+          badgeVariacion = `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold border ${colorClass}">${signo}${diff.toFixed(f.decimales)} g</span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = huboCambio ? 'bg-crema-50/60 hover:bg-crema-100/60 transition' : 'hover:bg-crema-50/40 transition';
+        tr.innerHTML = `
+          <td class="py-3.5 px-5 font-medium text-carbon-900">
+            ${f.nombre}
+            ${f.base ? '<span class="ml-1.5 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-crema-200 text-trigo-600 font-bold">Base</span>' : ''}
+          </td>
+          <td class="py-3.5 px-4 text-right text-stone-600">
+            <span class="font-semibold">${valOrig.toFixed(f.decimales)} g</span>
+            <span class="block text-[11px] text-stone-400">${pctOrig[f.key].toFixed(1)}%</span>
+          </td>
+          <td class="py-3.5 px-4 text-right">
+            <span class="font-bold text-carbon-900 text-base">${valAdapt.toFixed(f.decimales)} g</span>
+            <span class="block text-[11px] font-medium text-trigo-600">${pctAdapt[f.key].toFixed(1)}%</span>
+          </td>
+          <td class="py-3.5 px-5 text-right">
+            ${badgeVariacion}
+          </td>
+        `;
+        dom.tablaBody.appendChild(tr);
+      });
+
+      // Renderizar ingredientes extras en la tabla
+      const etiquetasTipo = {
+        liquido: 'Extra líquido',
+        seco: 'Extra seco',
+        inclusion: 'Inclusión'
+      };
+
+      state.extras.forEach(ext => {
+        if (!ext.gramos || ext.gramos <= 0) return;
+        sumaOrig += ext.gramos;
+        sumaAdapt += ext.gramos;
+        const pctExt = (ext.gramos / harina) * 100;
+        const nombreMostrar = ext.nombre.trim() || 'Ingrediente extra';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-crema-50/40 transition';
+        tr.innerHTML = `
+          <td class="py-3.5 px-5 font-medium text-carbon-900">
+            ${nombreMostrar}
+            <span class="ml-1.5 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-crema-100 text-stone-500 border border-crema-200 font-semibold">${etiquetasTipo[ext.tipo] || 'Extra'}</span>
+          </td>
+          <td class="py-3.5 px-4 text-right text-stone-600">
+            <span class="font-semibold">${ext.gramos.toFixed(1).replace(/\.0$/, '')} g</span>
+            <span class="block text-[11px] text-stone-400">${pctExt.toFixed(1)}%</span>
+          </td>
+          <td class="py-3.5 px-4 text-right">
+            <span class="font-bold text-carbon-900 text-base">${ext.gramos.toFixed(1).replace(/\.0$/, '')} g</span>
+            <span class="block text-[11px] font-medium text-trigo-600">${pctExt.toFixed(1)}%</span>
+          </td>
+          <td class="py-3.5 px-5 text-right">
+            <span class="text-xs text-stone-400">Se mantiene</span>
+          </td>
+        `;
+        dom.tablaBody.appendChild(tr);
+      });
+
+      const diffTotal = sumaAdapt - sumaOrig;
+      dom.totalOriginal.textContent = `${Math.round(sumaOrig)} g`;
+      dom.totalAdaptado.textContent = `${Math.round(sumaAdapt)} g`;
+      dom.totalVariacion.textContent = Math.abs(diffTotal) >= 1
+        ? `${diffTotal > 0 ? '+' : ''}${Math.round(diffTotal)} g`
+        : '0 g';
+
+      // RENDERIZAR RECOMENDACIONES
+      dom.listaRecomendaciones.innerHTML = recomendaciones
+        .map(rec => `<li class="flex items-start gap-2.5"><span class="text-terracota-600 font-bold mt-0.5">•</span><span>${rec}</span></li>`)
+        .join('');
+    }
+
+    /**
+     * GESTIÓN DE INGREDIENTES EXTRAS DINÁMICOS
+     */
+    function renderizarInputsExtras() {
+      dom.listaExtrasContainer.innerHTML = '';
+
+      if (state.extras.length === 0) {
+        dom.listaExtrasContainer.innerHTML = `
+          <p class="text-xs text-stone-400 italic py-1">Sin ingredientes adicionales. Pulsa "+ Añadir extra" para agregar vainilla, pesto, anís, etc.</p>
+        `;
+        return;
+      }
+
+      state.extras.forEach(ext => {
+        const fila = document.createElement('div');
+        fila.className = 'grid grid-cols-12 gap-1.5 items-center bg-crema-50 p-2 rounded-xl border border-crema-200 fade-in';
+        fila.innerHTML = `
+          <div class="col-span-5">
+            <input type="text" data-id="${ext.id}" data-field="nombre" value="${ext.nombre}" placeholder="Ej: Vainilla, Pesto..." class="w-full rounded-lg border border-crema-300 bg-white px-2.5 py-1.5 text-xs font-medium text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+          </div>
+          <div class="col-span-3">
+            <select data-id="${ext.id}" data-field="tipo" class="w-full rounded-lg border border-crema-300 bg-white px-1.5 py-1.5 text-[11px] font-medium text-stone-700 focus:outline-none focus:ring-2 focus:ring-terracota-500">
+              <option value="liquido" ${ext.tipo === 'liquido' ? 'selected' : ''}>Líquido</option>
+              <option value="seco" ${ext.tipo === 'seco' ? 'selected' : ''}>Seco</option>
+              <option value="inclusion" ${ext.tipo === 'inclusion' ? 'selected' : ''}>Inclusión</option>
+            </select>
+          </div>
+          <div class="col-span-3 relative">
+            <input type="number" data-id="${ext.id}" data-field="gramos" value="${ext.gramos}" min="0" step="0.5" placeholder="0" class="w-full rounded-lg border border-crema-300 bg-white pl-2 pr-5 py-1.5 text-xs font-semibold text-carbon-900 focus:outline-none focus:ring-2 focus:ring-terracota-500" />
+            <span class="absolute right-2 top-1.5 text-[10px] text-stone-400">g</span>
+          </div>
+          <div class="col-span-1 flex justify-center">
+            <button type="button" data-remove-id="${ext.id}" title="Eliminar ingrediente" class="text-stone-400 hover:text-terracota-600 p-1 rounded-lg transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+          </div>
+        `;
+        dom.listaExtrasContainer.appendChild(fila);
+      });
+
+      // Vincular eventos de cada fila extra
+      dom.listaExtrasContainer.querySelectorAll('input, select').forEach(el => {
+        el.addEventListener('input', (e) => {
+          const id = Number(e.target.dataset.id);
+          const field = e.target.dataset.field;
+          const item = state.extras.find(x => x.id === id);
+          if (!item) return;
+
+          if (field === 'gramos') {
+            item.gramos = Math.max(0, parseFloat(e.target.value) || 0);
+          } else {
+            item[field] = e.target.value;
+          }
+          recalcularReceta();
+        });
+      });
+
+      dom.listaExtrasContainer.querySelectorAll('button[data-remove-id]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = Number(e.currentTarget.dataset.removeId);
+          state.extras = state.extras.filter(x => x.id !== id);
+          renderizarInputsExtras();
+          recalcularReceta();
+        });
+      });
+    }
+
+    function agregarExtra(nombre = '', tipo = 'liquido', gramos = 0) {
+      state.extras.push({
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        nombre,
+        tipo,
+        gramos
+      });
+      renderizarInputsExtras();
+      recalcularReceta();
+    }
+
+    /**
+     * CARGAR EJEMPLO: PAN DE JAMÓN TRADICIONAL
+     */
+    function cargarEjemploPanDeJamon() {
+      dom.tipoMasa.value = 'enriquecida';
+      dom.tipoLevadura.value = 'seca';
+      dom.ingHarina.value = 500;
+      dom.ingLiquido.value = 220;
+      dom.ingLevadura.value = 7;
+      dom.ingAzucar.value = 65;
+      dom.ingGrasa.value = 75;
+      dom.ingSal.value = 9;
+      dom.ingHuevos.value = 55;
+      dom.hornoTemp.value = 180;
+      dom.hornoTiempo.value = 35;
+
+      state.extras = [
+        { id: Date.now(), nombre: 'Vainilla líquida', tipo: 'liquido', gramos: 5 }
+      ];
+      renderizarInputsExtras();
+
+      recalcularReceta();
+      mostrarToast('Receta base de Pan de Jamón cargada', '🥖');
+    }
+
+    /**
+     * LIMPIAR CAMPOS
+     */
+    function limpiarReceta() {
+      dom.ingHarina.value = 500;
+      dom.ingLiquido.value = 300;
+      dom.ingLevadura.value = 5;
+      dom.ingAzucar.value = 0;
+      dom.ingGrasa.value = 0;
+      dom.ingSal.value = 10;
+      dom.ingHuevos.value = 0;
+      dom.tipoMasa.value = 'magra';
+      dom.hornoTemp.value = 220;
+      dom.hornoTiempo.value = 30;
+      state.extras = [];
+      renderizarInputsExtras();
+      recalcularReceta();
+      mostrarToast('Formulario restablecido a masa básica', '🧹');
+    }
+
+    /**
+     * COPIAR RECETA AL PORTAPAPELES (Compatible con iFrame usando execCommand)
+     */
+    function copiarReceta() {
+      if (!state.ultimoResultado) return;
+      const r = state.ultimoResultado;
+      const a = r.adaptados;
+      const harinaBase = a.harina || 1;
+
+      const lineasExtras = (r.extras || []).map(ext => {
+        const pct = ((ext.gramos / harinaBase) * 100).toFixed(1);
+        const nombre = ext.nombre.trim() || 'Ingrediente extra';
+        return `• ${nombre}: ${ext.gramos.toFixed(1).replace(/\.0$/, '')} g (${pct}%)`;
+      });
+
+      const lineas = [
+        `🥖 RECETA PANADERA CALIBRADA`,
+        `📍 Ubicación: ${state.ciudad} (${state.altitud} m | ${state.temperatura} °C | ${state.humedad}% HR)`,
+        `----------------------------------------`,
+        `• Harina total: ${Math.round(a.harina)} g (100%)`,
+        `• Agua / Líquido: ${Math.round(a.liquido)} g (${r.pctAdapt.liquido.toFixed(1)}%) -> Usar a ${r.tempAguaCalc} °C`,
+        `• Levadura: ${a.levadura.toFixed(1)} g (${r.pctAdapt.levadura.toFixed(1)}%)`,
+        a.azucar > 0 ? `• Azúcar / Endulzante: ${Math.round(a.azucar)} g (${r.pctAdapt.azucar.toFixed(1)}%)` : null,
+        a.grasa > 0 ? `• Mantequilla / Grasa: ${Math.round(a.grasa)} g (${r.pctAdapt.grasa.toFixed(1)}%)` : null,
+        `• Sal: ${a.sal.toFixed(1)} g (${r.pctAdapt.sal.toFixed(1)}%)`,
+        a.huevos > 0 ? `• Huevos: ${Math.round(a.huevos)} g (${r.pctAdapt.huevos.toFixed(1)}%)` : null,
+        ...lineasExtras,
+        `----------------------------------------`,
+        `🔥 Horneado calibrado: ${r.hornoTempFinal} °C durante ~${r.hornoTiempoFinal} minutos.`
+      ].filter(Boolean);
+
+      dom.clipboardBuffer.value = lineas.join('\n');
+      dom.clipboardBuffer.select();
+      try {
+        document.execCommand('copy');
+        mostrarToast('Receta adaptada copiada al portapapeles', '📋');
+      } catch (err) {
+        mostrarToast('No se pudo copiar automáticamente', '⚠️');
+      }
+    }
+
+    /**
+     * EVENT LISTENERS
+     */
+    dom.btnBuscarCiudad.addEventListener('click', buscarCiudades);
+    dom.inputCiudad.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        buscarCiudades();
+      }
+    });
+
+    // Cerrar lista de ciudades si se hace clic fuera
+    document.addEventListener('click', (e) => {
+      if (!dom.listaCiudades.contains(e.target) && e.target !== dom.inputCiudad && e.target !== dom.btnBuscarCiudad) {
+        dom.listaCiudades.classList.add('hidden');
+      }
+    });
+
+    // Escuchar cambios en condiciones ambientales manuales
+    [dom.envAltitud, dom.envTemp, dom.envHumedad].forEach(input => {
+      input.addEventListener('input', () => {
+        actualizarEtiquetasEntorno();
+        recalcularReceta();
+      });
+    });
+
+    // Escuchar cambios en ingredientes y parámetros de receta
+    [
+      dom.tipoMasa, dom.tipoLevadura,
+      dom.ingHarina, dom.ingLiquido, dom.ingLevadura,
+      dom.ingAzucar, dom.ingGrasa, dom.ingSal, dom.ingHuevos,
+      dom.hornoTemp, dom.hornoTiempo
+    ].forEach(el => {
+      el.addEventListener('input', recalcularReceta);
+      el.addEventListener('change', recalcularReceta);
+    });
+
+    dom.btnCargarEjemplo.addEventListener('click', cargarEjemploPanDeJamon);
+    dom.btnLimpiar.addEventListener('click', limpiarReceta);
+    dom.btnAgregarExtra.addEventListener('click', () => agregarExtra('', 'liquido', 0));
+    dom.btnCopiar.addEventListener('click', copiarReceta);
+    dom.btnImprimir.addEventListener('click', () => window.print());
+
+    // Inicialización al cargar
+    window.addEventListener('DOMContentLoaded', () => {
+      renderizarInputsExtras();
+      actualizarEtiquetasEntorno();
+      recalcularReceta();
+    });
+  </script>
+</body>
+</html>
