@@ -441,7 +441,9 @@ async function buildNewsPayload() {
   };
 }
 
-
+js
 async function refreshNews(env) {
   const payload = await buildNewsPayload();
-  await saveNews(env, payload)
+  await saveNews(env, payload);
+  return payload;
+}
