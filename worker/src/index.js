@@ -444,4 +444,4 @@ async function buildNewsPayload() {
 
 async function refreshNews(env) {
   const payload = await buildNewsPayload();
-  await saveNews
+  await saveNews(env, payload)
